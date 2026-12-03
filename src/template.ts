@@ -23,6 +23,11 @@ export interface FormData {
   totalInstallments: number;
   
   correctedInstallmentValue: number;
+
+  /** Contrato com parcela balão (última parcela maior). Gera um slide próprio. */
+  hasBalloon: boolean;
+  balloonValue: number;
+  balloonCorrectedValue: number;
   
   paidDifferenceRefund: number;
   /** estorno = devolvido ao cliente (soma no ressarcimento); abatimento = descontado nas parcelas (não soma) */
@@ -63,6 +68,47 @@ export const generateHTML = (data: FormData): string => {
     ? 'Taxas indevidas a devolver (a diferença das parcelas pagas é abatida nas próximas parcelas)'
     : 'Taxas indevidas + estorno da diferença das parcelas pagas';
   
+  // Parcela balão
+  const showBalloon = data.hasBalloon && data.balloonValue > 0;
+  const balloonReduction = data.balloonValue - data.balloonCorrectedValue;
+  const balloonReductionPct = data.balloonValue > 0
+    ? Math.round((balloonReduction / data.balloonValue) * 100)
+    : 0;
+  // função (e não constante) porque usa companyLogo/citeStr, definidos mais abaixo
+  const renderBalloonSlide = () => `
+    <!-- SLIDE 5B: PARCELA BALÃO -->
+    <div class="slide">
+        <div class="content-wrapper">
+            <div class="slide-header">
+                <h2 class="slide-title">Parcela Balão</h2>
+                <div class="logo-placeholder">${companyLogo}</div>
+            </div>
+            <p style="font-size: 26px; color: var(--text-dim); margin: -20px 0 40px; max-width: 1500px; line-height: 1.5;">
+                O contrato prevê uma <strong style="color: #fff;">parcela balão</strong>: um pagamento final de valor elevado. Com a revisão, ela também é recalculada sem as abusividades.
+            </p>
+            <div class="grid-2">
+                <div class="card card-red flex-center" style="flex-direction: column; text-align: center;">
+                    <div class="subtitle" style="color: var(--accent-red); margin-bottom: 40px;">Balão Atual</div>
+                    <div class="data-label">Valor da Parcela Balão</div>
+                    <div class="data-value" style="font-size: 80px; margin-bottom: 0;">${formatCurrency(data.balloonValue)}</div>
+                </div>
+                <div class="card card-main flex-center" style="flex-direction: column; text-align: center;">
+                    <div class="subtitle" style="color: var(--accent-main); margin-bottom: 40px;">Balão Corrigido (Justo)</div>
+                    <div class="data-label">Novo Valor da Parcela Balão</div>
+                    <div class="data-value main" style="font-size: 80px; margin-bottom: 0;">${formatCurrency(data.balloonCorrectedValue)}</div>
+                </div>
+            </div>
+            <div class="card card-main flex-center" style="margin-top: 40px; text-align: center; background: ${isImovel ? evolutionCardBgImovel : evolutionCardBgMain};">
+                <div>
+                    <h3 style="font-size: 30px; color: var(--text-dim); font-weight: 400;">Redução na Parcela Balão</h3>
+                    <h2 style="font-size: 60px; color: var(--accent-main); margin: 10px 0;">- ${formatCurrency(balloonReduction)}${citeStr}</h2>
+                    <div style="display: inline-block; padding: 10px 30px; background: var(--accent-main); color: #fff; border-radius: 50px; font-weight: 800; font-size: 24px;">${balloonReductionPct}% DE DESCONTO NO BALÃO</div>
+                </div>
+            </div>
+        </div>
+    </div>
+`;
+
   const progressPercentage = data.totalInstallments > 0 
     ? ((data.paidInstallments / data.totalInstallments) * 100).toFixed(1) 
     : "0.0";
@@ -540,6 +586,7 @@ export const generateHTML = (data: FormData): string => {
         </div>
     </div>
 
+${showBalloon ? renderBalloonSlide() : ''}
     <!-- SLIDE 6: DESTAQUE FINANCEIRO (HERO) -->
     <div class="slide finance-bg">
         <div class="content-wrapper">

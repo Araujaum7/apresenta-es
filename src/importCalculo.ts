@@ -51,6 +51,7 @@ export function lerCalculoTxt(conteudo: string, gerarId: () => string): CalculoI
   const avisos: string[] = [];
   let parcelasLidas = 0;
   let reducaoPorParcela = 0;
+  let reducaoBalao = 0;
   let valorFinanciadoLido = false;
 
   const linhas = conteudo.replace(/^﻿/, '').split(/\r?\n/);
@@ -93,6 +94,15 @@ export function lerCalculoTxt(conteudo: string, gerarId: () => string): CalculoI
       if (chave === 'VALOR DO EMPRESTIMO') dados.type = 'emprestimo';
     }
     else if (/^N.? ?DE MESES$/.test(chave)) dados.totalInstallments = inteiro(valor);
+    // Parcela balão: "VALOR DA PARCELA BALÃO" / "VALOR REDUZIDO" / "VALOR DE REDUÇÃO"
+    else if (/^(VALOR DA )?PARCELA BALAO$|^VALOR DO BALAO$|^BALAO$/.test(chave)) {
+      dados.hasBalloon = true;
+      dados.balloonValue = centavos(valorBR(valor));
+    }
+    else if (chave === 'VALOR REDUZIDO' || chave === 'BALAO REDUZIDO' || chave === 'VALOR DO BALAO REDUZIDO') {
+      dados.balloonCorrectedValue = centavos(valorBR(valor));
+    }
+    else if (chave === 'VALOR DE REDUCAO' || chave === 'REDUCAO DO BALAO') reducaoBalao = valorBR(valor);
     else if (chave === 'VALOR DA PARCELA') {
       // 1ª ocorrência = parcela atual; 2ª = parcela reduzida
       if (parcelasLidas === 0) dados.currentInstallmentValue = valorBR(valor);
@@ -123,6 +133,9 @@ export function lerCalculoTxt(conteudo: string, gerarId: () => string): CalculoI
 
   if (!dados.correctedInstallmentValue && dados.currentInstallmentValue && reducaoPorParcela) {
     dados.correctedInstallmentValue = centavos(dados.currentInstallmentValue - reducaoPorParcela);
+  }
+  if (dados.hasBalloon && !dados.balloonCorrectedValue && dados.balloonValue && reducaoBalao) {
+    dados.balloonCorrectedValue = centavos(dados.balloonValue - reducaoBalao);
   }
   if (fees.length) dados.fees = fees;
   dados.type = dados.type ?? 'veiculo';

@@ -137,6 +137,9 @@ function App() {
     currentInstallmentValue: 0,
     totalInstallments: 48,
     correctedInstallmentValue: 0,
+    hasBalloon: false,
+    balloonValue: 0,
+    balloonCorrectedValue: 0,
     paidDifferenceRefund: 0,
     refundMode: 'estorno',
     paidInstallments: 0,
@@ -178,6 +181,9 @@ function App() {
       financedValue: 0,
       currentInstallmentValue: 0,
       correctedInstallmentValue: 0,
+      hasBalloon: false,
+      balloonValue: 0,
+      balloonCorrectedValue: 0,
       paidDifferenceRefund: 0,
       paidInstallments: 0,
       delayedInstallments: 0,
@@ -212,6 +218,8 @@ function App() {
       'currentInstallmentValue',
       'correctedInstallmentValue',
       'paidDifferenceRefund',
+      'balloonValue',
+      'balloonCorrectedValue',
     ];
 
     let parsedValue: string | number = value;
@@ -291,6 +299,18 @@ function App() {
     totalFees + (isAbatimento ? 0 : formData.paidDifferenceRefund);
   const suggestedPaidDifference =
     Math.round(installmentReduction * formData.paidInstallments * 100) / 100;
+  const balloonReduction =
+    formData.balloonValue - formData.balloonCorrectedValue;
+  // sugestão: aplica no balão o mesmo % de redução das parcelas normais
+  const suggestedBalloonCorrected =
+    formData.currentInstallmentValue > 0 && formData.balloonValue > 0
+      ? Math.round(
+          formData.balloonValue *
+            (formData.correctedInstallmentValue /
+              formData.currentInstallmentValue) *
+            100,
+        ) / 100
+      : 0;
   const paidDifferenceLabel = isAbatimento
     ? 'Abatimento nas parcelas'
     : 'Estorno da diferença paga';
@@ -643,6 +663,100 @@ function App() {
                   />
                 </Field>
               </div>
+
+              <div className="balloon-block">
+                <span className="field-label">O contrato tem parcela balão?</span>
+                <div
+                  className="refund-options"
+                  role="group"
+                  aria-label="Parcela balão"
+                >
+                  {[
+                    { value: false, label: 'Não', hint: 'Sem slide de balão' },
+                    {
+                      value: true,
+                      label: 'Sim',
+                      hint: 'Adiciona o slide “Parcela Balão”',
+                    },
+                  ].map((option) => {
+                    const isSelected = formData.hasBalloon === option.value;
+
+                    return (
+                      <button
+                        key={option.label}
+                        type="button"
+                        className={`refund-option${isSelected ? ' is-selected' : ''}`}
+                        aria-pressed={isSelected}
+                        onClick={() =>
+                          setFormData((previousData) => ({
+                            ...previousData,
+                            hasBalloon: option.value,
+                          }))
+                        }
+                      >
+                        <span className="refund-radio" aria-hidden="true" />
+                        <span>
+                          <strong>{option.label}</strong>
+                          <small>{option.hint}</small>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {formData.hasBalloon && (
+                  <div className="form-grid">
+                    <Field label="Valor da parcela balão">
+                      <div className="field-control field-control--prefix">
+                        <span>R$</span>
+                        <input
+                          className="field-input"
+                          type="text"
+                          name="balloonValue"
+                          value={formatCurrencyInput(formData.balloonValue)}
+                          onChange={handleChange}
+                          inputMode="decimal"
+                          placeholder="0,00"
+                        />
+                      </div>
+                    </Field>
+                    <Field label="Balão reduzido (justo)">
+                      <div className="field-control field-control--prefix">
+                        <span>R$</span>
+                        <input
+                          className="field-input"
+                          type="text"
+                          name="balloonCorrectedValue"
+                          value={formatCurrencyInput(
+                            formData.balloonCorrectedValue,
+                          )}
+                          onChange={handleChange}
+                          inputMode="decimal"
+                          placeholder="0,00"
+                        />
+                      </div>
+                      {suggestedBalloonCorrected > 0 &&
+                        suggestedBalloonCorrected !==
+                          formData.balloonCorrectedValue && (
+                          <button
+                            type="button"
+                            className="calc-link"
+                            onClick={() =>
+                              setFormData((previousData) => ({
+                                ...previousData,
+                                balloonCorrectedValue:
+                                  suggestedBalloonCorrected,
+                              }))
+                            }
+                          >
+                            Usar {formatBRL(suggestedBalloonCorrected)} (mesmo %
+                            de redução da parcela)
+                          </button>
+                        )}
+                    </Field>
+                  </div>
+                )}
+              </div>
             </section>
 
             <section className="surface-card step-card">
@@ -857,6 +971,14 @@ function App() {
                     {formatBRL(contractReduction)}
                   </dd>
                 </div>
+                {formData.hasBalloon && (
+                  <div>
+                    <dt>Redução no balão</dt>
+                    <dd className="positive-value">
+                      {formatBRL(balloonReduction)}
+                    </dd>
+                  </div>
+                )}
               </dl>
 
               <div className="hero-metric">
